@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>元素定位大賽 - 前30號挑戰</title>
+    <style>
+        body { font-family: 'PingFang TC', sans-serif; background-color: #f0f4f8; display: flex; flex-direction: column; align-items: center; padding: 20px; }
+        #game-container { background: white; padding: 20px; border-radius: 15px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); text-align: center; max-width: 900px; }
+        .info-bar { display: flex; justify-content: space-around; font-size: 1.2rem; margin-bottom: 20px; font-weight: bold; color: #2c3e50; }
+        #target-display { font-size: 3rem; color: #e74c3c; margin: 10px 0; min-height: 80px; }
+        
+        /* 週期表網格佈局 */
+        .periodic-table { display: grid; grid-template-columns: repeat(18, 40px); gap: 4px; justify-content: center; margin-top: 20px; }
+        .cell { width: 40px; height: 50px; border: 1px solid #ddd; display: flex; align-items: center; justify-content: center; cursor: pointer; background: #fff; border-radius: 4px; font-size: 0.8rem; transition: 0.2s; }
+        .cell:hover { background: #ecf0f1; border-color: #3498db; }
+        .cell.empty { border: none; cursor: default; }
+        .cell.active { background: #3498db; color: white; border-color: #2980b9; }
+        
+        /* 分類顏色 */
+        .cat-nonmetal { background-color: #e1f5fe; }
+        .cat-alkali { background-color: #fff9c4; }
+        .cat-transition { background-color: #f5f5f5; }
+
+        #leaderboard { margin-top: 30px; width: 300px; }
+        .rank-item { display: flex; justify-content: space-between; padding: 5px; border-bottom: 1px solid #eee; }
+        button { padding: 10px 20px; font-size: 1rem; cursor: pointer; background: #27ae60; color: white; border: none; border-radius: 5px; margin-top: 10px; }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <h1>🏆 元素定位挑戰賽 (1-30)</h1>
+    <div class="info-bar">
+        <div>時間: <span id="timer">60</span>s</div>
+        <div>分數: <span id="score">0</span></div>
+    </div>
+    
+    <div id="target-display">點擊「開始遊戲」</div>
+    <button id="start-btn" onclick="startGame()">開始遊戲</button>
+
+    <div class="periodic-table" id="table-grid">
+        </div>
+</div>
+
+<div id="leaderboard">
+    <h3>📊 本機排行榜 (Top 5)</h3>
+    <div id="rank-list">尚未有紀錄</div>
+</div>
+
+<script>
+    const elements = [
+        { n: 1, s: "H", r: 1, c: 1 }, { n: 2, s: "He", r: 1, c: 18 },
+        { n: 3, s: "Li", r: 2, c: 1 }, { n: 4, s: "Be", r: 2, c: 2 }, { n: 5, s: "B", r: 2, c: 13 }, { n: 6, s: "C", r: 2, c: 14 }, { n: 7, s: "N", r: 2, c: 15 }, { n: 8, s: "O", r: 2, c: 16 }, { n: 9, s: "F", r: 2, c: 17 }, { n: 10, s: "Ne", r: 2, c: 18 },
+        { n: 11, s: "Na", r: 3, c: 1 }, { n: 12, s: "Mg", r: 3, c: 2 }, { n: 13, s: "Al", r: 3, c: 13 }, { n: 14, s: "Si", r: 3, c: 14 }, { n: 15, s: "P", r: 3, c: 15 }, { n: 16, s: "S", r: 3, c: 16 }, { n: 17, s: "Cl", r: 3, c: 17 }, { n: 18, s: "Ar", r: 3, c: 18 },
+        { n: 19, s: "K", r: 4, c: 1 }, { n: 20, s: "Ca", r: 4, c: 2 }, { n: 21, s: "Sc", r: 4, c: 3 }, { n: 22, s: "Ti", r: 4, c: 4 }, { n: 23, s: "V", r: 4, c: 5 }, { n: 24, s: "Cr", r: 4, c: 6 }, { n: 25, s: "Mn", r: 4, c: 7 }, { n: 26, s: "Fe", r: 4, c: 8 }, { n: 27, s: "Co", r: 4, c: 9 }, { n: 28, s: "Ni", r: 4, c: 10 }, { n: 29, s: "Cu", r: 4, c: 11 }, { n: 30, s: "Zn", r: 4, c: 12 }
+    ];
+
+    let score = 0;
+    let timeLeft = 60;
+    let currentTarget = null;
+    let gameActive = false;
+    let timerInterval;
+
+    // 初始化週期表
+    const grid = document.getElementById('table-grid');
+    function initTable() {
+        grid.innerHTML = '';
+        for (let r = 1; r <= 4; r++) {
+            for (let c = 1; c <= 18; c++) {
+                const cell = document.createElement('div');
+                const el = elements.find(e => e.r === r && e.c === c);
+                if (el) {
+                    cell.className = 'cell';
+                    cell.innerText = el.n; // 顯示原子序幫助識別
+                    cell.onclick = () => checkAnswer(el.n);
+                    cell.id = `el-${el.n}`;
+                } else {
+                    cell.className = 'cell empty';
+                }
+                grid.appendChild(cell);
+            }
+        }
+    }
+
+    function startGame() {
+        score = 0;
+        timeLeft = 60;
+        gameActive = true;
+        document.getElementById('score').innerText = score;
+        document.getElementById('start-btn').style.display = 'none';
+        nextQuestion();
+        updateLeaderboard();
+        
+        timerInterval = setInterval(() => {
+            timeLeft--;
+            document.getElementById('timer').innerText = timeLeft;
+            if (timeLeft <= 0) endGame();
+        }, 1000);
+    }
+
+    function nextQuestion() {
+        const randomIndex = Math.floor(Math.random() * elements.length);
+        currentTarget = elements[randomIndex];
+        document.getElementById('target-display').innerText = currentTarget.s;
+    }
+
+    function checkAnswer(num) {
+        if (!gameActive) return;
+        if (num === currentTarget.n) {
+            score += 100;
+            document.getElementById('score').innerText = score;
+            nextQuestion();
+        } else {
+            score = Math.max(0, score - 50);
+            document.getElementById('score').innerText = score;
+            alert("答錯了！那是 " + elements.find(e => e.n === num).s);
+        }
+    }
+
+    function endGame() {
+        gameActive = false;
+        clearInterval(timerInterval);
+        alert("遊戲結束！你的得分是：" + score);
+        saveScore(score);
+        document.getElementById('start-btn').style.display = 'inline-block';
+        document.getElementById('target-display').innerText = "挑戰結束";
+    }
+
+    function saveScore(newScore) {
+        let scores = JSON.parse(localStorage.getItem('elementScores') || '[]');
+        const name = prompt("請輸入你的名字：") || "匿名玩家";
+        scores.push({ name, score: newScore });
+        scores.sort((a, b) => b.score - a.score);
+        localStorage.setItem('elementScores', JSON.stringify(scores.slice(0, 5)));
+        updateLeaderboard();
+    }
+
+    function updateLeaderboard() {
+        const scores = JSON.parse(localStorage.getItem('elementScores') || '[]');
+        const list = document.getElementById('rank-list');
+        if (scores.length === 0) return;
+        list.innerHTML = scores.map((s, i) => `<div class="rank-item"><span>${i+1}. ${s.name}</span> <span>${s.score}分</span></div>`).join('');
+    }
+
+    initTable();
+    updateLeaderboard();
+</script>
+
+</body>
+</html>
